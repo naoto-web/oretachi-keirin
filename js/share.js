@@ -217,6 +217,8 @@ var SHARE = (function () {
           : '<p>' + u.esc(m.text).replace(/\n/g, '<br>') + '</p>') + '</li>';
     }).join('') + '</ol>';
   }
+  // 🆕11/29 完了済みのやりとりにも出す（連絡の宛先が返事を書くと自動で完了済みになり、プログラマーが返せなかった）
+  //   送るとGASが「確認」を外す＝相手の画面の上の一覧に戻る（share.gs reqReply）
   function replyForm(r, d) {
     if (!r.canReply) return '';
     var k = 'r:' + r.id;
@@ -245,7 +247,7 @@ var SHARE = (function () {
     var noReply = d.dev && !d.preview && (r.turn || r.noReply)
       ? '<div class="sh-row"><button type="button" class="link-btn" data-noreply="' + r.id + '" data-on="' + (r.noReply ? '' : '1') + '">' + (r.noReply ? '返事不要を戻す' : '返事不要（一覧から外す）') + '</button></div>' : '';
     return '<li id="sh-ri-' + r.id + '"' + (r.unread ? ' class="is-unread"' : '') + '><div class="sh-reqhead">' + head + '</div>' +
-      '<p>' + u.esc(r.text).replace(/\n/g, '<br>') + '</p>' + threadHtml(r) + confirmRow(r, d) + (r.done ? '' : replyForm(r, d)) + noReply +
+      '<p>' + u.esc(r.text).replace(/\n/g, '<br>') + '</p>' + threadHtml(r) + confirmRow(r, d) + replyForm(r, d) + noReply +
       (d.admin && !r.contact ? '<div class="sh-row"><span class="field-cap">状態</span><select class="date-input sh-rs" data-rid="' + r.id + '">' + d.reqStates.map(function (s) { return '<option' + (s === r.state ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' : '') +
       // 削除＝管理者は全部／配信者は自分が出した要望だけ
       (!d.preview && (d.admin || r.mineBy) ? '<div class="sh-delrow"><button type="button" class="link-btn sh-del" data-del="request" data-id="' + r.id + '">削除</button></div>' : '') + '</li>';
