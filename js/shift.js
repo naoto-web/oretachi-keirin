@@ -752,6 +752,8 @@ var SHIFT = (function () {
       st.wantToday = true;   // 11/21 アプリを開いた＝全体なら今日の行へ（データが届いて描いたときに1回）
       var last = null;
       try { last = localStorage.getItem(LS + who() + ':last'); } catch (e) { last = null; }
+      // 12/4 Naoto「12月なのに11月が開く」＝最後に見た月が今月より前なら今月から（今月・来月を見ていたらその月のまま）
+      if (last && last < u.ymOf(u.ymd(new Date()))) last = null;
       if (!last) return load(null);
       return load(last).then(function () { if (!st.data || st.ym !== last) { st.err = ''; return load(null); } });
     },
