@@ -30,6 +30,20 @@ self.addEventListener('push', function (e) {
   }));
 });
 
+// 🆕12/4 ブラウザが通知の登録を入れ替えた（期限切れなど）＝新しい登録をその場でGASへ送る（アプリを開くまで届かない状態を作らない）
+self.addEventListener('pushsubscriptionchange', function (e) {
+  e.waitUntil(cfg().then(function (c) {
+    if (!c || !c.key) return null;
+    var next = e.newSubscription ? Promise.resolve(e.newSubscription)
+      : (e.oldSubscription && e.oldSubscription.options ? self.registration.pushManager.subscribe(e.oldSubscription.options) : Promise.resolve(null));
+    return next.then(function (s) {
+      if (!s) return null;
+      return fetch(c.gas, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ app: 'pushsub', k: c.key, endpoint: s.endpoint, ua: '裏で付け直し' }) });
+    });
+  }).catch(function () { return null; }));
+});
+
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var tab = (e.notification.data || {}).tab || '';
