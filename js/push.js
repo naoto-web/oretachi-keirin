@@ -7,6 +7,10 @@
 var PUSH = (function () {
   var me = null, reg = null, sub = null, timer = null;
   var HIDE_LS = 'gakuya:pushBarHidden';
+  // 12/4 Naoto「勝手に通知オフになっている」＝一度オンにした端末の印。切れていたら黙って付け直す／付け直せなければ帯を出し直す
+  var WANT_LS = 'gakuya:pushWanted';
+  function wanted() { try { return localStorage.getItem(WANT_LS) === '1'; } catch (e) { return false; } }
+  function setWanted(v) { try { if (v) localStorage.setItem(WANT_LS, '1'); else localStorage.removeItem(WANT_LS); } catch (e) { /* 覚えられなくても動く */ } }
 
   function supported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function standalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
@@ -47,7 +51,17 @@ var PUSH = (function () {
       saveCfg();
       return r.pushManager.getSubscription();
     }).then(function (s) {
+      // 🆕12/4 許可は残っているのに登録だけ消えている（期限切れ・Chromeの片付け）＝ボタンを押さなくても作り直す
+      //   🔴本人が［オフにする］を押した端末は戻さない＝前にオンにしていた印（wanted・オフで消える）がある端末だけ
+      if (!s && perm() === 'granted' && wanted()) {
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(CONFIG.VAPID) }).then(function (ns) {
+          return post('pushsub', { endpoint: ns.endpoint, ua: ua() + '・自動で付け直し' }).then(function () { return ns; });
+        }).catch(function () { return null; });
+      }
+      return s;
+    }).then(function (s) {
       sub = s;
+      if (sub && perm() === 'granted') setWanted(true);
       // 登録済みの端末＝GASにも念のため送り直す（鍵を変えた・GAS側で消えた場合に戻す。1日1回）
       if (sub && perm() === 'granted') {
         var day = new Date().toDateString(), k = 'gakuya:pushSync';
@@ -71,7 +85,7 @@ var PUSH = (function () {
     Notification.requestPermission().then(function (p) {
       if (p !== 'granted') { APP.toast('通知が許可されませんでした（端末の設定で変えられます）', true); redraw(); return; }
       return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(CONFIG.VAPID) }).then(function (s) {
-        sub = s;
+        sub = s; setWanted(true);
         return saveCfg().then(function () { return post('pushsub', { endpoint: s.endpoint, ua: ua() }); });
       }).then(function (j) {
         setBadge(j.badge);
@@ -84,7 +98,7 @@ var PUSH = (function () {
     if (!sub) return;
     var ep = sub.endpoint;
     sub.unsubscribe().catch(function () {}).then(function () {
-      sub = null; setBadge(0);
+      sub = null; setBadge(0); setWanted(false);
       return post('pushunsub', { endpoint: ep }).catch(function () {});
     }).then(function () { APP.toast('この端末の通知をオフにしました'); redraw(); });
   }
@@ -101,8 +115,9 @@ var PUSH = (function () {
     if (!can() || !supported() || on() || perm() === 'denied') return '';
     if (isIOS() && !standalone()) return '';
     var hidden = false; try { hidden = localStorage.getItem(HIDE_LS) === '1'; } catch (e) { /* なくても出す */ }
-    if (hidden) return '';
-    return '<div class="push-bar"><span>🔔 通知をオンにすると、相談・シフトの変更・締切のお知らせが届きます</span>' +
+    // 🆕12/4 前はオンだった端末＝×で閉じていても出す（勝手に切れたことに気づけるように）
+    if (hidden && !wanted()) return '';
+    return '<div class="push-bar"><span>🔔 ' + (wanted() ? '通知が切れています。もう一度オンにしてください' : '通知をオンにすると、相談・シフトの変更・締切のお知らせが届きます') + '</span>' +
       '<button type="button" class="btn btn-sm" data-push-on>オンにする</button><button type="button" class="link-btn" data-push-x aria-label="閉じる">×</button></div>';
   }
   // ホームタブのカード
@@ -118,7 +133,8 @@ var PUSH = (function () {
     } else if (on()) {
       body = '<p><span class="pill ok">オン</span> この端末に届きます。</p><button type="button" class="btn ghost btn-sm" data-push-off>この端末の通知をオフにする</button>';
     } else {
-      body = '<p>相談・お願い、シフトの発表や変更、休み希望の締切などをお知らせします。' + (isIOS() ? 'アイコンにやることの数が出ます。' : '') + '</p><button type="button" class="btn" data-push-on>通知をオンにする</button>';
+      body = (wanted() ? '<p><span class="pill dim">切れています</span> この端末の通知が切れていました。もう一度オンにしてください。</p>' : '') +
+        '<p>相談・お願い、シフトの発表や変更、休み希望の締切などをお知らせします。' + (isIOS() ? 'アイコンにやることの数が出ます。' : '') + '</p><button type="button" class="btn" data-push-on>通知をオンにする</button>';
     }
     return '<div class="card push-card"><div class="pr-cap">🔔 通知</div>' + body + '</div>';
   }
