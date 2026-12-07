@@ -106,7 +106,14 @@ var PUSH = (function () {
   // アプリを開いた・戻ってきた・書き込んだ＝お知らせを既読にして数字を合わせる
   function refresh() {
     if (!on()) return;
+    clearShown();
     post('pushseen').then(function (j) { setBadge(j.badge); }).catch(function () {});
+  }
+  // 🆕12/7 Naoto「ホームのアイコンの白い点が消えない」＝Androidの点は通知欄に通知が残っている間ずっと付く
+  //   （アイコンから開くと通知は残ったまま）。アプリを開いた・戻ってきた＝見たことにして通知欄から消す
+  function clearShown() {
+    if (!reg || !reg.getNotifications) return;
+    reg.getNotifications().then(function (list) { list.forEach(function (n) { n.close(); }); }).catch(function () {});
   }
   function soon() { clearTimeout(timer); timer = setTimeout(refresh, 2000); }
 
