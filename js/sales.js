@@ -734,6 +734,8 @@ var SALES = (function () {
     if (!d || !d.show || d.date !== u.ymd(new Date())) return '<div id="td-card" hidden></div>';
     var at = d.beat ? d.beat.slice(11, 16) + '時点' : '';
     var cap = '<div class="pr-cap">今日 ' + u.md(d.date) + '<small>速報' + (at ? '・' + at : '') + '</small></div>';
+    // 🆕12/10 販売先がnote→pageに移った＝この速報はnoteの分だけ（pageの分を数える仕組みができたら外す）
+    if (d.date >= '2026-12-10') cap += '<p class="pl-warn">page移行中：12/10からpageでの販売に変わりました。ここに出ているのはnoteの分だけです（pageの分は準備中）。</p>';
     var big = function (n, amt, label) {
       return '<div class="td-big">' + (label ? '<small>' + label + '</small>' : '') + '<b class="num">' + u.yen(n) + '件</b><b class="num">' + yen(amt) + '</b></div>';
     };
